@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fff8ef">
-  <title>Puntillon — Punto de venta</title>
+  <title>Shirley — Punto de venta</title>
   <style>
     :root {
       color-scheme: light;
@@ -217,25 +217,41 @@
       width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
       background: white; color: var(--ink);
     }
-    .ticket-modal { width: min(100%, 760px); }
-    .ticket-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .ticket-card {
-      border: 1px dashed #d7c9bd; border-radius: 14px; background: white;
-      padding: 17px; color: #29231f;
+    .ticket-modal { width: min(100%, 420px); }
+    .ticket-grid { display: flex; justify-content: center; }
+    .thermal-preview {
+      width: 100%;
+      max-width: 340px;
+      padding: 18px;
+      background: #fff;
+      color: #111;
+      font-family: "Courier New", monospace;
+      border: 1px solid #ddd4cc;
+      box-shadow: 0 8px 24px #31251d16;
     }
-    .ticket-card.kitchen { border-top: 5px solid var(--orange); }
-    .ticket-card.dispatch { border-top: 5px solid var(--green); }
-    .ticket-label { color: var(--muted); font-size: 10px; font-weight: 850; letter-spacing: 1px; text-transform: uppercase; }
-    .ticket-number { display: block; margin: 5px 0 12px; font-size: 36px; line-height: 1; letter-spacing: -1px; }
-    .ticket-client { padding: 10px 0; border-top: 1px solid #eee5da; border-bottom: 1px solid #eee5da; font-size: 13px; }
-    .ticket-client span { color: var(--muted); font-size: 10px; }
-    .ticket-client strong { display: block; margin-top: 3px; font-size: 16px; overflow-wrap: anywhere; }
-    .ticket-items { margin: 12px 0 0; padding: 0; list-style: none; }
-    .ticket-items li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dotted #e7ddd3; font-size: 12px; }
+    .ticket-card {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: #111;
+    }
+    .ticket-card.dispatch {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 2px dashed #111;
+    }
+    .ticket-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+    .ticket-number { display: block; margin: 5px 0 12px; font-size: 44px; line-height: 1; letter-spacing: -2px; }
+    .ticket-client { padding: 9px 0; border-top: 1px dashed #111; border-bottom: 1px dashed #111; font-size: 12px; }
+    .ticket-client span { font-size: 9px; }
+    .ticket-client strong { display: block; margin-top: 3px; font-size: 17px; overflow-wrap: anywhere; }
+    .ticket-items { margin: 10px 0 0; padding: 0; list-style: none; }
+    .ticket-items li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dotted #777; font-size: 12px; }
     .ticket-items li strong { white-space: nowrap; }
-    .ticket-footer { margin-top: 13px; color: var(--muted); font-size: 10px; text-align: center; }
-    .ticket-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
-    .ticket-actions .button { padding: 10px 8px; font-size: 11px; }
+    .ticket-footer { margin-top: 12px; font-size: 10px; text-align: center; }
+    .ticket-actions { display: block; margin-top: 14px; }
+    .ticket-actions .button { width: 100%; padding: 11px 8px; font-size: 12px; }
     .close-summary { background: #faf7f3; border-radius: 14px; padding: 14px; }
     .close-summary .summary-line { padding: 7px 1px; }
     .close-summary .total-line { margin: 8px 0 2px; }
@@ -311,22 +327,17 @@
       .cash-grid { grid-template-columns: repeat(2, 1fr); }
       .modal-head, .modal-body { padding-left: 17px; padding-right: 17px; }
     }
-    @media (max-width: 620px) {
-      .ticket-grid { grid-template-columns: 1fr; }
-    }
     @media print {
-      body.print-kitchen *, body.print-dispatch * { visibility: hidden !important; }
-      body.print-kitchen #kitchenTicket,
-      body.print-kitchen #kitchenTicket *,
-      body.print-dispatch #dispatchTicket,
-      body.print-dispatch #dispatchTicket * { visibility: visible !important; }
-      body.print-kitchen #kitchenTicket,
-      body.print-dispatch #dispatchTicket {
-        position: fixed; inset: 0; width: 100%; border: 0; border-radius: 0;
-        padding: 24px; background: white;
+      @page { size: 80mm auto; margin: 0; }
+      body.print-ticket * { visibility: hidden !important; }
+      body.print-ticket #thermalTicket,
+      body.print-ticket #thermalTicket * { visibility: visible !important; }
+      body.print-ticket #thermalTicket {
+        position: fixed; inset: 0; width: 80mm; max-width: 80mm;
+        margin: 0 auto; padding: 4mm; border: 0; box-shadow: none;
+        background: white; font-size: 12pt;
       }
-      body.print-kitchen #kitchenTicket .ticket-actions,
-      body.print-dispatch #dispatchTicket .ticket-actions { display: none !important; }
+      body.print-ticket #thermalTicket .ticket-actions { display: none !important; }
     }
   </style>
 </head>
@@ -481,7 +492,7 @@
   <div class="overlay" id="ticketOverlay" role="dialog" aria-modal="true" aria-labelledby="ticketTitle">
     <div class="modal ticket-modal">
       <div class="modal-head">
-        <div><h2 id="ticketTitle">Tickets del pedido</h2><p>Imprime uno para cocina y otro para la zona de despacho.</p></div>
+        <div><h2 id="ticketTitle">Ticket del pedido</h2><p>Vista previa de impresión térmica en una sola tira.</p></div>
         <button type="button" class="close-button" data-close="ticketOverlay" aria-label="Cerrar">×</button>
       </div>
       <div class="modal-body">
@@ -785,20 +796,23 @@
         <li><span>${item.quantity} × ${item.name}</span><strong>${item.code}</strong></li>
       `).join("");
       $("#ticketGrid").innerHTML = `
-        <article class="ticket-card kitchen" id="kitchenTicket">
-          <span class="ticket-label">Ticket de cocina</span>
-          <strong class="ticket-number">#${number}</strong>
-          <div class="ticket-client"><span>Cliente</span><strong>${escapeHtml(sale.customerName)}</strong></div>
-          <ul class="ticket-items">${items}</ul>
-          <div class="ticket-footer">${sale.time} · Preparar pedido</div>
-          <div class="ticket-actions"><button type="button" class="button primary" data-print-ticket="kitchen">🖨️ Imprimir cocina</button></div>
-        </article>
-        <article class="ticket-card dispatch" id="dispatchTicket">
-          <span class="ticket-label">Ticket de despacho</span>
-          <strong class="ticket-number">#${number}</strong>
-          <div class="ticket-client"><span>Cliente</span><strong>${escapeHtml(sale.customerName)}</strong></div>
-          <div class="ticket-footer">Presenta este número para reclamar el pedido.</div>
-          <div class="ticket-actions"><button type="button" class="button primary" data-print-ticket="dispatch">🖨️ Imprimir despacho</button></div>
+        <article class="thermal-preview" id="thermalTicket">
+          <section class="ticket-card kitchen">
+            <span class="ticket-label">Cocina</span>
+            <strong class="ticket-number">#${number}</strong>
+            <div class="ticket-client"><span>Cliente</span><strong>${escapeHtml(sale.customerName)}</strong></div>
+            <ul class="ticket-items">${items}</ul>
+            <div class="ticket-footer">${sale.time} · Preparar pedido</div>
+          </section>
+          <section class="ticket-card dispatch">
+            <span class="ticket-label">Despacho</span>
+            <strong class="ticket-number">#${number}</strong>
+            <div class="ticket-client"><span>Cliente</span><strong>${escapeHtml(sale.customerName)}</strong></div>
+            <div class="ticket-footer">Presenta este número para reclamar el pedido.</div>
+          </section>
+          <div class="ticket-actions">
+            <button type="button" class="button primary" data-print-ticket>🖨️ Imprimir ambos tickets</button>
+          </div>
         </article>
       `;
     }
@@ -809,10 +823,10 @@
       return element.innerHTML;
     }
 
-    function printTicket(type) {
-      document.body.classList.add(`print-${type}`);
+    function printTicket() {
+      document.body.classList.add("print-ticket");
       window.print();
-      document.body.classList.remove(`print-${type}`);
+      document.body.classList.remove("print-ticket");
     }
 
     function openCashClose() {
@@ -881,7 +895,7 @@
       const closeButton = event.target.closest("[data-close]");
       if (closeButton) closeOverlay(closeButton.dataset.close);
       const printButton = event.target.closest("[data-print-ticket]");
-      if (printButton) printTicket(printButton.dataset.printTicket);
+      if (printButton) printTicket();
       if (event.target.classList.contains("overlay")) closeOverlay(event.target.id);
     });
 
