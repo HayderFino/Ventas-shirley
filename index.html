@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff8ef">
+  <title>Puntillon — Punto de venta</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #29231f;
+      --muted: #82776e;
+      --paper: #fffdfa;
+      --canvas: #fff8ef;
+      --line: #eee5da;
+      --orange: #f26a35;
+      --orange-dark: #d84e20;
+      --orange-pale: #fff0e7;
+      --green: #23885f;
+      --red: #d83c36;
+      --shadow: 0 12px 30px rgb(78 47 23 / 7%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #f6aa82; outline-offset: 2px; }
+    .app { min-height: 100vh; }
+
+    .topbar {
+      height: 76px; padding: 0 4.2vw; display: flex; align-items: center;
+      justify-content: space-between; gap: 20px; background: var(--paper);
+      border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px;
+      background: var(--orange); color: white; font-size: 23px; box-shadow: 0 5px 13px #f26a3540;
+    }
+    .brand-name { font-weight: 850; font-size: 19px; letter-spacing: -.5px; }
+    .brand-caption { margin-top: 2px; font-size: 11px; color: var(--muted); }
+    .topbar-right { display: flex; align-items: center; gap: 18px; }
+    .live-clock { text-align: right; }
+    .live-clock strong { display: block; font-size: 14px; }
+    .live-clock span { color: var(--muted); font-size: 11px; }
+    .nav { display: flex; gap: 5px; background: #f7f1e9; padding: 4px; border-radius: 13px; }
+    .nav button {
+      border: 0; border-radius: 10px; background: transparent; padding: 9px 15px;
+      color: #766b62; font-size: 13px; font-weight: 750;
+    }
+    .nav button.active { background: white; color: var(--orange-dark); box-shadow: 0 2px 6px #0000000c; }
+    main { max-width: 1500px; margin: auto; padding: 28px 4.2vw 42px; }
+    .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 18px; margin-bottom: 21px; }
+    .eyebrow { color: var(--orange-dark); font-size: 11px; font-weight: 850; letter-spacing: 1.15px; text-transform: uppercase; }
+    h1 { font-size: clamp(24px, 3vw, 32px); line-height: 1.15; letter-spacing: -1.1px; margin: 5px 0 0; }
+    .page-subtitle { margin: 7px 0 0; color: var(--muted); font-size: 13px; }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: 1px solid var(--line); border-radius: 12px; padding: 11px 15px;
+      background: white; color: var(--ink); font-weight: 750; font-size: 13px;
+      transition: transform .15s, background .15s, border-color .15s;
+    }
+    .button:hover { transform: translateY(-1px); border-color: #e4caba; }
+    .button.primary { background: var(--orange); border-color: var(--orange); color: white; box-shadow: 0 6px 14px #f26a3530; }
+    .button.primary:hover { background: var(--orange-dark); }
+    .button.danger { color: var(--red); }
+    .button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+    .icon-button { border: 0; background: transparent; color: #9a8d82; font-size: 19px; width: 34px; height: 34px; border-radius: 9px; }
+    .icon-button:hover { color: var(--red); background: #fff0ed; }
+
+    .pos-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 390px); gap: 22px; align-items: start; }
+    .products-area, .order-panel, .sales-panel, .summary-card {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow);
+    }
+    .products-area { padding: 22px; }
+    .section-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .section-top h2, .order-title h2 { margin: 0; font-size: 17px; letter-spacing: -.35px; }
+    .section-top p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .product-count { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .product-card {
+      position: relative;
+      min-height: 150px; border: 1px solid var(--line); background: white; border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; transition: .17s ease;
+    }
+    .product-card:hover { border-color: #f4b597; transform: translateY(-2px); box-shadow: 0 8px 18px #80401912; }
+    .product-emoji { font-size: 26px; line-height: 1; margin-bottom: 13px; }
+    .product-code { position: absolute; top: 12px; right: 12px; padding: 4px 7px; border-radius: 7px; background: #f7f1e9; color: #766b62; font-size: 10px; font-weight: 850; letter-spacing: .5px; }
+    .product-name { font-size: 13px; font-weight: 800; }
+    .product-bottom { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: auto; padding-top: 12px; }
+    .product-price { font-size: 13px; font-weight: 800; }
+    .code-entry { display: flex; align-items: end; gap: 9px; margin: -4px 0 15px; }
+    .code-entry label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 11px; font-weight: 750; }
+    .code-entry-field { flex: 1; min-width: 0; }
+    .code-entry input { width: 100%; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--ink); text-transform: uppercase; }
+    .code-entry .button { padding: 10px 13px; }
+    .add-button {
+      width: 31px; height: 31px; border: 0; border-radius: 10px; background: var(--orange-pale);
+      color: var(--orange-dark); font-size: 22px; line-height: 1; font-weight: 650;
+    }
+    .add-button:hover { color: white; background: var(--orange); }
+
+    .order-panel { position: sticky; top: 96px; padding: 20px; }
+    .order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .order-title { display: flex; align-items: center; gap: 10px; }
+    .order-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: var(--orange-pale); font-size: 17px; }
+    .order-badge { background: #f5eee6; color: #786b60; font-size: 11px; font-weight: 800; padding: 5px 8px; border-radius: 20px; }
+    .order-items { margin: 17px 0 14px; max-height: min(45vh, 390px); overflow-y: auto; }
+    .empty-order { min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--muted); }
+    .empty-order .empty-icon { font-size: 32px; opacity: .75; margin-bottom: 8px; }
+    .empty-order strong { color: #63584f; font-size: 13px; }
+    .empty-order span { margin-top: 5px; font-size: 11px; }
+    .order-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; padding: 12px 0; border-bottom: 1px solid #f2ece5; }
+    .order-item-name { font-size: 12px; font-weight: 800; }
+    .order-item-code { margin-right: 5px; color: var(--orange-dark); font-size: 10px; font-weight: 850; letter-spacing: .35px; }
+    .order-line-total { text-align: right; font-size: 12px; font-weight: 800; }
+    .order-controls { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+    .qty-control { display: inline-flex; align-items: center; gap: 8px; }
+    .qty-control button {
+      width: 25px; height: 25px; border: 1px solid var(--line); border-radius: 8px;
+      background: white; color: var(--ink); font-size: 16px; line-height: 1;
+    }
+    .qty-control button:hover { border-color: var(--orange); color: var(--orange-dark); }
+    .order-controls .icon-button { margin-left: auto; width: 26px; height: 26px; font-size: 16px; }
+    .order-summary { padding-top: 13px; border-top: 1px solid var(--line); }
+    .summary-line { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .total-line { display: flex; align-items: end; justify-content: space-between; margin: 6px 0 17px; }
+    .total-line span { font-size: 13px; font-weight: 750; }
+    .total-line strong { font-size: 27px; letter-spacing: -.8px; }
+    .order-actions { display: grid; grid-template-columns: 1fr 1.3fr; gap: 9px; }
+    .order-actions .button { padding: 12px 8px; font-size: 12px; }
+    .footnote { text-align: center; color: #a1978d; font-size: 10px; margin: 13px 0 0; }
+
+    .sales-view[hidden], .pos-view[hidden] { display: none; }
+    .sales-heading-actions { display: flex; gap: 9px; }
+    .sales-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+    .summary-card { padding: 19px 20px; }
+    .summary-card .card-label { color: var(--muted); font-size: 12px; font-weight: 650; }
+    .summary-card strong { display: block; margin-top: 8px; font-size: 24px; letter-spacing: -.7px; }
+    .summary-card small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .sales-panel { padding: 20px; }
+    .sales-panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .sales-panel-header h2 { margin: 0; font-size: 16px; }
+    .sales-panel-header span { font-size: 11px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 690px; }
+    th { text-align: left; padding: 10px 12px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .65px; border-bottom: 1px solid var(--line); }
+    td { padding: 13px 12px; font-size: 12px; vertical-align: top; border-bottom: 1px solid #f2ece5; }
+    td strong { font-size: 12px; }
+    .sale-products { max-width: 300px; color: #6b6058; line-height: 1.55; }
+    .status-tag { color: var(--green); background: #eaf6ef; border-radius: 20px; padding: 4px 8px; font-size: 10px; font-weight: 800; }
+    .status-tag.void { color: var(--red); background: #fff0ed; }
+    .units-card { margin-top: 16px; padding: 20px; }
+    .units-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 14px; }
+    .unit-row { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid #f1eae2; border-radius: 11px; font-size: 12px; }
+    .unit-row span { color: var(--muted); }
+    .empty-sales { padding: 38px 12px; text-align: center; color: var(--muted); font-size: 13px; }
+
+    .overlay {
+      position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
+      padding: 18px; background: rgb(41 35 31 / 48%); backdrop-filter: blur(3px);
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      width: min(100%, 520px); max-height: min(90vh, 850px); overflow: auto;
+      background: var(--paper); border-radius: 22px; box-shadow: 0 25px 80px #1f120d38;
+      animation: rise .18s ease-out;
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
+    .modal-head { display: flex; justify-content: space-between; align-items: start; padding: 21px 23px 15px; border-bottom: 1px solid var(--line); }
+    .modal-head h2 { margin: 0; font-size: 19px; letter-spacing: -.45px; }
+    .modal-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .close-button { border: 0; background: transparent; color: #8d8177; border-radius: 9px; font-size: 22px; width: 30px; height: 30px; }
+    .close-button:hover { background: #f5eee6; }
+    .modal-body { padding: 18px 23px 23px; }
+    .setting-row { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 10px 0; border-bottom: 1px solid #f3eee8; }
+    .setting-row label { font-size: 13px; font-weight: 700; }
+    .price-input, .manual-input {
+      width: 145px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px;
+      background: white; color: var(--ink); text-align: right; font-weight: 750;
+    }
+    .modal-actions { display: flex; justify-content: end; gap: 9px; padding-top: 17px; }
+
+    .payment-total { text-align: center; background: var(--orange-pale); border: 1px solid #ffe2d2; border-radius: 15px; padding: 14px; }
+    .payment-total span { display: block; color: #91614d; font-size: 11px; font-weight: 700; }
+    .payment-total strong { display: block; margin-top: 4px; color: var(--orange-dark); font-size: 31px; letter-spacing: -1px; }
+    .payment-label { font-size: 12px; font-weight: 800; margin: 17px 0 9px; }
+    .cash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .cash-button {
+      min-height: 59px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      border: 1px solid var(--line); border-radius: 12px; background: white; color: var(--ink);
+    }
+    .cash-button:hover { background: #fff7f2; border-color: #f2b493; }
+    .cash-button strong { font-size: 12px; }
+    .cash-button span { color: var(--muted); font-size: 10px; }
+    .manual-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .manual-row label { font-size: 12px; font-weight: 700; }
+    .payment-controls { display: flex; gap: 8px; margin-top: 9px; }
+    .payment-controls .button { flex: 1; padding: 9px; font-size: 11px; }
+    .payment-totals { margin-top: 15px; padding: 13px 14px; background: #faf7f3; border-radius: 13px; }
+    .payment-totals .summary-line { padding: 4px 0; color: #665b52; }
+    .payment-totals .received strong { color: var(--ink); }
+    .change-line { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 9px !important; font-weight: 800; }
+    .change-line strong { font-size: 17px; color: var(--green); }
+    .change-line.insufficient, .change-line.insufficient strong { color: var(--red); }
+    .change-guide { margin: 10px 0 0; padding: 11px 12px; background: #eef7f1; border-radius: 11px; color: #3d7158; font-size: 11px; line-height: 1.55; }
+    .change-guide strong { display: block; margin-bottom: 2px; color: #2b6045; }
+    .payment-confirm { display: grid; grid-template-columns: 1fr 1.5fr; gap: 9px; margin-top: 14px; }
+    .payment-confirm .button { padding: 13px 8px; }
+    .modal-note { color: var(--muted); font-size: 10px; margin: 12px 0 0; text-align: center; }
+    .close-summary { background: #faf7f3; border-radius: 14px; padding: 14px; }
+    .close-summary .summary-line { padding: 7px 1px; }
+    .close-summary .total-line { margin: 8px 0 2px; }
+    .close-summary .total-line strong { color: var(--orange-dark); }
+    .toast {
+      position: fixed; z-index: 50; bottom: 22px; left: 50%; transform: translate(-50%, 20px);
+      background: #29231f; color: white; border-radius: 12px; padding: 12px 17px;
+      box-shadow: var(--shadow); font-size: 13px; opacity: 0; pointer-events: none; transition: .2s;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+    @media (max-width: 980px) {
+      .pos-layout { grid-template-columns: minmax(0, 1fr) minmax(310px, 350px); gap: 14px; }
+      .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      main { padding-left: 3vw; padding-right: 3vw; }
+      .topbar { padding: 0 3vw; }
+    }
+    @media (max-width: 720px) {
+      .topbar { height: auto; min-height: 68px; padding: 11px 16px; }
+      .brand-mark { width: 38px; height: 38px; }
+      .topbar-right { gap: 9px; }
+      .live-clock { display: none; }
+      .nav button { padding: 9px 11px; }
+      main { padding: 21px 14px 30px; }
+      .page-heading { align-items: start; }
+      .page-subtitle { max-width: 255px; line-height: 1.45; }
+      .pos-layout { display: flex; flex-direction: column; }
+      .products-area { width: 100%; padding: 17px; }
+      .order-panel { width: 100%; position: static; padding: 17px; }
+      .order-items { max-height: 300px; }
+      .product-card { min-height: 138px; }
+      .sales-summary { grid-template-columns: 1fr 1fr; gap: 9px; }
+      .summary-card { padding: 15px; }
+      .summary-card:first-child { grid-column: span 2; }
+      .summary-card strong { font-size: 21px; }
+      .units-grid { grid-template-columns: repeat(2, 1fr); }
+      .sales-heading-actions .button { padding: 9px 10px; font-size: 11px; }
+      body.mobile-cart-open { padding-bottom: 82px; }
+      .mobile-cart-bar {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 64px;
+        padding: 9px 10px 9px 15px;
+        border: 1px solid #e8d9cc;
+        border-radius: 18px;
+        background: #29231f;
+        color: white;
+        box-shadow: 0 12px 28px rgb(41 35 31 / 28%);
+      }
+      .mobile-cart-bar[hidden] { display: none; }
+      .mobile-cart-summary { min-width: 0; }
+      .mobile-cart-summary span { display: block; color: #cfc5bd; font-size: 10px; }
+      .mobile-cart-summary strong { display: block; margin-top: 2px; font-size: 18px; white-space: nowrap; }
+      .mobile-cart-bar .button { min-width: 118px; padding: 12px 14px; }
+      .mobile-cart-bar .button:disabled { background: #6d655f; border-color: #6d655f; color: #ddd5cf; }
+    }
+    @media (min-width: 721px) {
+      .mobile-cart-bar { display: none; }
+    }
+    @media (max-width: 390px) {
+      .brand-caption { display: none; }
+      .brand-name { font-size: 17px; }
+      .nav button { padding: 8px 9px; font-size: 12px; }
+      .product-grid { gap: 8px; }
+      .product-card { padding: 11px; }
+      .cash-grid { grid-template-columns: repeat(2, 1fr); }
+      .modal-head, .modal-body { padding-left: 17px; padding-right: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🍔</div>
+        <div><div class="brand-name">BRASA <span style="color:var(--orange)">.</span></div><div class="brand-caption">Punto de venta</div></div>
+      </div>
+      <div class="topbar-right">
+        <div class="live-clock"><strong id="clockTime">--:--</strong><span id="clockDate"></span></div>
+        <nav class="nav" aria-label="Navegación principal">
+          <button type="button" class="active" data-tab="pos">Caja</button>
+          <button type="button" data-tab="sales">Ventas <span id="salesNavCount"></span></button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section id="posView" class="pos-view">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">Caja abierta · <span id="todayLabel"></span></div>
+            <h1>Arma el pedido</h1>
+            <p class="page-subtitle">Toca un producto para agregarlo a la cuenta.</p>
+          </div>
+          <button type="button" class="button" id="settingsButton">⚙️ <span>Precios</span></button>
+        </div>
+
+        <div class="pos-layout">
+          <section class="products-area" aria-labelledby="productsTitle">
+            <div class="section-top">
+              <div><h2 id="productsTitle">Productos</h2><p>Usa el código para agregar rápido o identificar productos.</p></div>
+              <span class="product-count" id="productCount"></span>
+            </div>
+            <form class="code-entry" id="codeEntryForm">
+              <div class="code-entry-field">
+                <label for="productCodeInput">Agregar por código</label>
+                <input id="productCodeInput" type="text" maxlength="3" placeholder="Ej.: P" autocomplete="off" aria-label="Código del producto">
+              </div>
+              <button type="submit" class="button">Agregar</button>
+            </form>
+            <div class="product-grid" id="productGrid"></div>
+          </section>
+
+          <aside class="order-panel" id="orderPanel" aria-label="Pedido actual">
+            <div class="order-head">
+              <div class="order-title"><div class="order-icon">🧾</div><h2>Pedido actual</h2></div>
+              <span class="order-badge" id="orderBadge">0 artículos</span>
+            </div>
+            <div class="order-items" id="orderItems"></div>
+            <div class="order-summary">
+              <div class="summary-line"><span>Subtotal</span><strong id="orderSubtotal">$0</strong></div>
+              <div class="total-line"><span>Total a pagar</span><strong id="orderTotal">$0</strong></div>
+              <div class="order-actions">
+                <button type="button" class="button danger" id="clearOrderButton">Vaciar pedido</button>
+                <button type="button" class="button primary" id="chargeButton" disabled>💳 Cobrar</button>
+              </div>
+              <p class="footnote">Los pedidos se mantienen solo mientras esta página esté abierta.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <div class="mobile-cart-bar" id="mobileCartBar" aria-label="Resumen del pedido">
+        <div class="mobile-cart-summary">
+          <span id="mobileCartUnits">0 artículos</span>
+          <strong id="mobileCartTotal">$0</strong>
+        </div>
+        <button type="button" class="button primary" id="mobileViewOrderButton" disabled>Ver pedido</button>
+      </div>
+
+      <section id="salesView" class="sales-view" hidden>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">Caja abierta · <span id="salesTodayLabel"></span></div>
+            <h1>Ventas del día</h1>
+            <p class="page-subtitle">Consulta el movimiento y el resumen de esta jornada.</p>
+          </div>
+          <div class="sales-heading-actions">
+            <button type="button" class="button primary" id="closeCashButton">🔒 Cerrar caja</button>
+          </div>
+        </div>
+        <div class="sales-summary" id="salesSummary"></div>
+        <section class="sales-panel">
+          <div class="sales-panel-header"><h2>Registro de ventas</h2><span id="salesCountLabel">0 ventas</span></div>
+          <div id="salesTableContainer"></div>
+        </section>
+        <section class="sales-panel units-card">
+          <div class="sales-panel-header"><h2>Unidades por producto</h2><span>Ventas no anuladas</span></div>
+          <div class="units-grid" id="unitsGrid"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div class="overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h2 id="settingsTitle">Editar precios</h2><p>Actualiza el precio de venta de cada producto.</p></div>
+        <button type="button" class="close-button" data-close="settingsOverlay" aria-label="Cerrar">×</button>
+      </div>
+      <form class="modal-body" id="settingsForm">
+        <div id="priceSettings"></div>
+        <div class="modal-actions">
+          <button type="button" class="button" data-close="settingsOverlay">Cancelar</button>
+          <button type="submit" class="button primary">Guardar precios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="overlay" id="paymentOverlay" role="dialog" aria-modal="true" aria-labelledby="paymentTitle">
+    <div class="modal">
+      <div class="modal-head">
+      <div><h2 id="paymentTitle">Cobrar pedido</h2><p>Registra el efectivo recibido y calcula el vuelto.</p></div>
+        <button type="button" class="close-button" data-close="paymentOverlay" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="payment-total"><span>TOTAL A PAGAR</span><strong id="paymentTotal">$0</strong></div>
+        <div class="payment-label">Billetes recibidos <span style="color:var(--muted);font-weight:500">(toca cada billete las veces necesarias)</span></div>
+        <div class="cash-grid" id="cashGrid"></div>
+        <div class="payment-label">Otro monto recibido</div>
+        <div class="manual-row">
+          <label for="manualAmount">Ingresa un valor adicional</label>
+          <input class="manual-input" id="manualAmount" type="number" min="0" step="50" inputmode="numeric" placeholder="$ 0" aria-label="Otro monto recibido en pesos">
+        </div>
+        <div class="payment-controls">
+          <button type="button" class="button" id="undoBillButton">↶ Deshacer último billete</button>
+          <button type="button" class="button" id="clearPaymentButton">Limpiar</button>
+        </div>
+        <div class="payment-totals">
+          <div class="summary-line"><span>Total</span><strong id="paymentTotalLine">$0</strong></div>
+          <div class="summary-line received"><span>Recibido</span><strong id="receivedTotal">$0</strong></div>
+          <div class="summary-line change-line" id="changeLine"><span>Vuelto</span><strong id="changeTotal">$0</strong></div>
+          <div class="change-guide" id="changeGuide" hidden></div>
+        </div>
+        <div class="payment-confirm">
+          <button type="button" class="button" data-close="paymentOverlay">Volver al pedido</button>
+          <button type="button" class="button primary" id="confirmSaleButton" disabled>✓ Confirmar venta</button>
+        </div>
+        <p class="modal-note">La venta se registrará en memoria y el pedido quedará listo para el siguiente cliente.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="closeCashOverlay" role="dialog" aria-modal="true" aria-labelledby="closeCashTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h2 id="closeCashTitle">Cierre de caja</h2><p>Este resumen corresponde a las ventas no anuladas.</p></div>
+        <button type="button" class="close-button" data-close="closeCashOverlay" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="close-summary" id="closeCashSummary"></div>
+        <div class="modal-actions">
+          <button type="button" class="button" data-close="closeCashOverlay">Seguir en caja</button>
+          <button type="button" class="button primary" id="confirmCloseCashButton">Cerrar y reiniciar</button>
+        </div>
+        <p class="modal-note">Al confirmar, el registro de ventas del día se reiniciará y no se podrá recuperar.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    "use strict";
+
+    // Datos de la sesión: deliberadamente no se usa almacenamiento persistente.
+    const products = [
+      { id: "perros", code: "P", name: "Perros", price: 10000, emoji: "🌭" },
+      { id: "hamburguesas", code: "H", name: "Hamburguesas", price: 16000, emoji: "🍔" },
+      { id: "salchipapas", code: "S", name: "Salchipapas", price: 14000, emoji: "🍟" },
+      { id: "arepas", code: "A", name: "Arepas", price: 7000, emoji: "🫓" },
+      { id: "sandwich-cubano", code: "SC", name: "Sándwich cubano", price: 15000, emoji: "🥪" },
+      { id: "gaseosas", code: "G", name: "Gaseosas", price: 4000, emoji: "🥤" },
+      { id: "tinto", code: "T", name: "Tinto", price: 2000, emoji: "☕" },
+      { id: "aromatica", code: "AR", name: "Aromática", price: 2500, emoji: "🍵" },
+      { id: "chorizos", code: "CH", name: "Chorizos", price: 8000, emoji: "🍢" }
+    ];
+    const denominations = [2000, 5000, 10000, 20000, 50000, 100000];
+    const changeDenominations = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
+    const order = new Map();
+    const sales = [];
+    const billCounts = new Map(denominations.map(value => [value, 0]));
+    const billHistory = [];
+    let manualAmount = 0;
+    let nextSaleNumber = 1;
+    let toastTimer;
+
+    const $ = selector => document.querySelector(selector);
+    const money = amount => new Intl.NumberFormat("es-CO", {
+      style: "currency", currency: "COP", maximumFractionDigits: 0
+    }).format(amount).replace(/\u00a0/g, " ");
+    const getProduct = id => products.find(product => product.id === id);
+    const getProductByCode = code => products.find(product => product.code === code.trim().toUpperCase());
+    const getOrderTotal = () => [...order.entries()].reduce((sum, [id, quantity]) => sum + getProduct(id).price * quantity, 0);
+    const getOrderUnits = () => [...order.values()].reduce((sum, quantity) => sum + quantity, 0);
+    const getActiveSales = () => sales.filter(sale => !sale.voided);
+    const getSalesTotal = () => getActiveSales().reduce((sum, sale) => sum + sale.total, 0);
+
+    function updateClock() {
+      const now = new Date();
+      $("#clockTime").textContent = now.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+      $("#clockDate").textContent = now.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
+      const date = now.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      $("#todayLabel").textContent = date;
+      $("#salesTodayLabel").textContent = date;
+    }
+
+    function renderProducts() {
+      $("#productCount").textContent = `${products.length} productos`;
+      $("#productGrid").innerHTML = products.map(product => `
+        <button type="button" class="product-card" data-add-product="${product.id}" aria-label="Agregar ${product.name}, código ${product.code}, ${money(product.price)}">
+          <span class="product-emoji" aria-hidden="true">${product.emoji}</span>
+          <span class="product-code">${product.code}</span>
+          <span class="product-name">${product.name}</span>
+          <span class="product-bottom"><span class="product-price">${money(product.price)}</span><span class="add-button" aria-hidden="true">+</span></span>
+        </button>
+      `).join("");
+    }
+
+    function addProductToOrder(product) {
+      order.set(product.id, (order.get(product.id) || 0) + 1);
+      renderOrder();
+    }
+
+    function renderOrder() {
+      const entries = [...order.entries()];
+      $("#orderItems").innerHTML = entries.length ? entries.map(([id, quantity]) => {
+        const product = getProduct(id);
+        return `<div class="order-row">
+          <div class="order-item-name"><span class="order-item-code">${product.code}</span> ${product.name}</div>
+          <div class="order-line-total">${money(product.price * quantity)}</div>
+          <div class="order-controls">
+            <span class="qty-control">
+              <button type="button" data-quantity="-1" data-id="${id}" aria-label="Quitar una unidad de ${product.name}">−</button>
+              <strong>${quantity}</strong>
+              <button type="button" data-quantity="1" data-id="${id}" aria-label="Agregar una unidad de ${product.name}">+</button>
+            </span>
+            <span>${money(product.price)} c/u</span>
+            <button type="button" class="icon-button" data-remove="${id}" aria-label="Eliminar ${product.name}">×</button>
+          </div>
+        </div>`;
+      }).join("") : `<div class="empty-order"><span class="empty-icon">🛍️</span><strong>Tu pedido está vacío</strong><span>Agrega productos del menú para comenzar.</span></div>`;
+      const units = getOrderUnits();
+      $("#orderBadge").textContent = `${units} ${units === 1 ? "artículo" : "artículos"}`;
+      $("#orderSubtotal").textContent = money(getOrderTotal());
+      $("#orderTotal").textContent = money(getOrderTotal());
+      $("#chargeButton").disabled = entries.length === 0;
+      $("#mobileCartUnits").textContent = `${units} ${units === 1 ? "artículo" : "artículos"}`;
+      $("#mobileCartTotal").textContent = money(getOrderTotal());
+      $("#mobileViewOrderButton").disabled = entries.length === 0;
+      document.body.classList.toggle("mobile-cart-open", entries.length > 0);
+    }
+
+    function renderSettings() {
+      $("#priceSettings").innerHTML = products.map(product => `
+        <div class="setting-row">
+          <label for="price-${product.id}">${product.code} · ${product.emoji} ${product.name}</label>
+          <input class="price-input" id="price-${product.id}" name="${product.id}" type="number" min="0" step="50" required value="${product.price}" inputmode="numeric" aria-label="Precio de ${product.name} en pesos">
+        </div>
+      `).join("");
+    }
+
+    function renderSales() {
+      const active = getActiveSales();
+      const unitsByProduct = new Map(products.map(product => [product.id, 0]));
+      active.forEach(sale => sale.items.forEach(item => unitsByProduct.set(item.id, unitsByProduct.get(item.id) + item.quantity)));
+      const topProduct = products.reduce((top, product) =>
+        unitsByProduct.get(product.id) > (top ? unitsByProduct.get(top.id) : 0) ? product : top, null);
+      const topCount = topProduct ? unitsByProduct.get(topProduct.id) : 0;
+
+      $("#salesSummary").innerHTML = `
+        <article class="summary-card"><span class="card-label">Total vendido</span><strong>${money(getSalesTotal())}</strong><small>Ventas activas de esta caja</small></article>
+        <article class="summary-card"><span class="card-label">Ventas realizadas</span><strong>${active.length}</strong><small>${sales.length - active.length} anuladas</small></article>
+        <article class="summary-card"><span class="card-label">Más vendido</span><strong style="font-size:20px">${topCount ? topProduct.name : "—"}</strong><small>${topCount} ${topCount === 1 ? "unidad" : "unidades"}</small></article>
+      `;
+      $("#salesCountLabel").textContent = `${sales.length} ${sales.length === 1 ? "registro" : "registros"}`;
+      $("#salesNavCount").textContent = active.length ? `(${active.length})` : "";
+      $("#unitsGrid").innerHTML = products.map(product =>
+        `<div class="unit-row"><span>${product.emoji} ${product.name}</span><strong>${unitsByProduct.get(product.id)}</strong></div>`
+      ).join("");
+
+      if (!sales.length) {
+        $("#salesTableContainer").innerHTML = `<div class="empty-sales">Todavía no hay ventas registradas en esta caja.</div>`;
+        return;
+      }
+      $("#salesTableContainer").innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Pedido / ticket</th><th>Hora</th><th>Productos</th><th>Total</th><th>Recibido</th><th>Vuelto</th><th>Estado</th><th></th></tr></thead>
+        <tbody>${[...sales].reverse().map(sale => {
+          const itemText = sale.items.map(item => `${item.quantity} × ${item.code} ${item.name}`).join(", ");
+          return `<tr>
+            <td><strong>#${String(sale.number).padStart(3, "0")}</strong></td>
+            <td>${sale.time}</td>
+            <td class="sale-products">${itemText}</td>
+            <td><strong>${money(sale.total)}</strong></td>
+            <td>${money(sale.received)}</td>
+            <td>${money(sale.change)}</td>
+            <td><span class="status-tag ${sale.voided ? "void" : ""}">${sale.voided ? "Anulada" : "Pagada"}</span></td>
+            <td>${sale.voided ? "" : `<button type="button" class="button danger" data-void-sale="${sale.number}" style="padding:7px 9px;font-size:10px">Anular</button>`}</td>
+          </tr>`;
+        }).join("")}</tbody>
+      </table></div>`;
+    }
+
+    function openOverlay(id) {
+      const overlay = document.getElementById(id);
+      overlay.classList.add("open");
+      document.body.style.overflow = "hidden";
+      const focusable = overlay.querySelector("button, input");
+      if (focusable) focusable.focus();
+    }
+
+    function closeOverlay(id) {
+      document.getElementById(id).classList.remove("open");
+      if (!document.querySelector(".overlay.open")) document.body.style.overflow = "";
+    }
+
+    function showToast(message) {
+      const toast = $("#toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2300);
+    }
+
+    function switchTab(tab) {
+      const showSales = tab === "sales";
+      $("#posView").hidden = showSales;
+      $("#salesView").hidden = !showSales;
+      $("#mobileCartBar").hidden = showSales;
+      document.body.classList.toggle("mobile-cart-open", !showSales && order.size > 0);
+      document.querySelectorAll(".nav button").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
+      if (showSales) renderSales();
+    }
+
+    function openPayment() {
+      if (!order.size) return;
+      billCounts.forEach((_, denomination) => billCounts.set(denomination, 0));
+      billHistory.length = 0;
+      manualAmount = 0;
+      $("#manualAmount").value = "";
+      $("#paymentTotal").textContent = money(getOrderTotal());
+      renderCashButtons();
+      renderPaymentTotals();
+      openOverlay("paymentOverlay");
+    }
+
+    function renderCashButtons() {
+      $("#cashGrid").innerHTML = denominations.map(value => `
+        <button type="button" class="cash-button" data-bill="${value}">
+          <strong>${money(value)}</strong><span>Ingresados: <b id="bill-count-${value}">${billCounts.get(value)}</b></span>
+        </button>
+      `).join("");
+    }
+
+    function getReceivedTotal() {
+      return denominations.reduce((total, denomination) => total + denomination * billCounts.get(denomination), manualAmount);
+    }
+
+    function formatChangeBreakdown(amount) {
+      if (amount === 0) return "No se requiere vuelto.";
+      let remaining = amount;
+      const parts = [];
+      changeDenominations.forEach(denomination => {
+        const count = Math.floor(remaining / denomination);
+        if (count > 0) {
+          const type = denomination <= 1000 ? "moneda" : "billete";
+          parts.push(`${count} ${type}${count === 1 ? "" : "s"} de ${money(denomination)}`);
+          remaining %= denomination;
+        }
+      });
+      if (remaining > 0) parts.push(`${money(remaining)} sin denominación exacta`);
+      return parts.join(" + ");
+    }
+
+    function renderPaymentTotals() {
+      const total = getOrderTotal();
+      const received = getReceivedTotal();
+      const difference = received - total;
+      $("#paymentTotalLine").textContent = money(total);
+      $("#receivedTotal").textContent = money(received);
+      $("#changeLine").classList.toggle("insufficient", difference < 0);
+      $("#changeLine span").textContent = difference < 0 ? "Falta" : "Vuelto";
+      $("#changeTotal").textContent = money(Math.abs(difference));
+      $("#confirmSaleButton").disabled = received < total || total <= 0;
+      $("#changeGuide").hidden = difference < 0;
+      if (difference >= 0) {
+        $("#changeGuide").innerHTML = `<strong>Entrega sugerida del vuelto</strong>${formatChangeBreakdown(difference)}`;
+      }
+      denominations.forEach(denomination => {
+        const count = document.getElementById(`bill-count-${denomination}`);
+        if (count) count.textContent = billCounts.get(denomination);
+      });
+    }
+
+    function confirmSale() {
+      const total = getOrderTotal();
+      const received = getReceivedTotal();
+      if (!order.size || received < total) return;
+      const now = new Date();
+      sales.push({
+        number: nextSaleNumber++,
+        time: now.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }),
+        total,
+        received,
+        change: received - total,
+        voided: false,
+        items: [...order.entries()].map(([id, quantity]) => {
+          const product = getProduct(id);
+          return { id, code: product.code, name: product.name, quantity, unitPrice: product.price };
+        })
+      });
+      order.clear();
+      closeOverlay("paymentOverlay");
+      renderOrder();
+      renderSales();
+      showToast(`¡Venta registrada! Código de pedido #${String(sales.at(-1).number).padStart(3, "0")}.`);
+    }
+
+    function openCashClose() {
+      const active = getActiveSales();
+      const totalUnits = active.reduce((sum, sale) => sum + sale.items.reduce((lineSum, item) => lineSum + item.quantity, 0), 0);
+      $("#closeCashSummary").innerHTML = `
+        <div class="summary-line"><span>Ventas realizadas</span><strong>${active.length}</strong></div>
+        <div class="summary-line"><span>Unidades vendidas</span><strong>${totalUnits}</strong></div>
+        <div class="total-line"><span>Total vendido</span><strong>${money(getSalesTotal())}</strong></div>
+      `;
+      openOverlay("closeCashOverlay");
+    }
+
+    function closeCash() {
+      if (order.size && !window.confirm("Hay un pedido sin cobrar. ¿Deseas cerrar caja y descartarlo?")) return;
+      sales.length = 0;
+      order.clear();
+      nextSaleNumber = 1;
+      closeOverlay("closeCashOverlay");
+      renderOrder();
+      renderSales();
+      showToast("Caja cerrada. El registro del día se reinició.");
+      switchTab("pos");
+    }
+
+    document.addEventListener("click", event => {
+      const addButton = event.target.closest("[data-add-product]");
+      if (addButton) {
+        addProductToOrder(getProduct(addButton.dataset.addProduct));
+        return;
+      }
+      const quantityButton = event.target.closest("[data-quantity]");
+      if (quantityButton) {
+        const id = quantityButton.dataset.id;
+        const newQuantity = (order.get(id) || 0) + Number(quantityButton.dataset.quantity);
+        if (newQuantity <= 0) order.delete(id); else order.set(id, newQuantity);
+        renderOrder();
+        return;
+      }
+      const removeButton = event.target.closest("[data-remove]");
+      if (removeButton) {
+        order.delete(removeButton.dataset.remove);
+        renderOrder();
+        return;
+      }
+      const billButton = event.target.closest("[data-bill]");
+      if (billButton) {
+        const denomination = Number(billButton.dataset.bill);
+        billCounts.set(denomination, billCounts.get(denomination) + 1);
+        billHistory.push(denomination);
+        renderPaymentTotals();
+        return;
+      }
+      const voidButton = event.target.closest("[data-void-sale]");
+      if (voidButton) {
+        const sale = sales.find(item => item.number === Number(voidButton.dataset.voidSale));
+        if (sale && !sale.voided && window.confirm(`¿Anular la venta #${String(sale.number).padStart(3, "0")}? Se descontará del resumen.`)) {
+          sale.voided = true;
+          renderSales();
+          showToast("Venta anulada y descontada del resumen.");
+        }
+        return;
+      }
+      const tabButton = event.target.closest("[data-tab]");
+      if (tabButton) switchTab(tabButton.dataset.tab);
+      const closeButton = event.target.closest("[data-close]");
+      if (closeButton) closeOverlay(closeButton.dataset.close);
+      if (event.target.classList.contains("overlay")) closeOverlay(event.target.id);
+    });
+
+    $("#settingsButton").addEventListener("click", () => {
+      renderSettings();
+      openOverlay("settingsOverlay");
+    });
+    $("#codeEntryForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const input = $("#productCodeInput");
+      const product = getProductByCode(input.value);
+      if (!product) {
+        showToast("Código no encontrado. Revisa los códigos del listado.");
+        input.focus();
+        return;
+      }
+      addProductToOrder(product);
+      input.value = "";
+      input.focus();
+    });
+    $("#settingsForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const updates = products.map(product => ({
+        product,
+        price: Number(new FormData(event.currentTarget).get(product.id))
+      }));
+      if (updates.some(update => !Number.isSafeInteger(update.price) || update.price < 0)) {
+        showToast("Ingresa precios válidos en pesos enteros.");
+        return;
+      }
+      updates.forEach(({ product, price }) => { product.price = price; });
+      closeOverlay("settingsOverlay");
+      renderProducts();
+      renderOrder();
+      showToast("Precios actualizados.");
+    });
+    $("#clearOrderButton").addEventListener("click", () => {
+      if (!order.size) return;
+      order.clear();
+      renderOrder();
+    });
+    $("#chargeButton").addEventListener("click", openPayment);
+    $("#mobileViewOrderButton").addEventListener("click", () => {
+      $("#orderPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("#manualAmount").addEventListener("input", event => {
+      const value = Number(event.target.value);
+      manualAmount = Number.isSafeInteger(value) && value > 0 ? value : 0;
+      renderPaymentTotals();
+    });
+    $("#undoBillButton").addEventListener("click", () => {
+      const lastBill = billHistory.pop();
+      if (lastBill !== undefined) billCounts.set(lastBill, billCounts.get(lastBill) - 1);
+      renderPaymentTotals();
+    });
+    $("#clearPaymentButton").addEventListener("click", () => {
+      billCounts.forEach((_, denomination) => billCounts.set(denomination, 0));
+      billHistory.length = 0;
+      manualAmount = 0;
+      $("#manualAmount").value = "";
+      renderPaymentTotals();
+    });
+    $("#confirmSaleButton").addEventListener("click", confirmSale);
+    $("#closeCashButton").addEventListener("click", openCashClose);
+    $("#confirmCloseCashButton").addEventListener("click", closeCash);
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        const open = document.querySelector(".overlay.open");
+        if (open) closeOverlay(open.id);
+      }
+    });
+
+    updateClock();
+    setInterval(updateClock, 30000);
+    renderProducts();
+    renderOrder();
+    renderSales();
+  </script>
+</body>
+</html>
