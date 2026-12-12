@@ -211,6 +211,31 @@
     .payment-confirm { display: grid; grid-template-columns: 1fr 1.5fr; gap: 9px; margin-top: 14px; }
     .payment-confirm .button { padding: 13px 8px; }
     .modal-note { color: var(--muted); font-size: 10px; margin: 12px 0 0; text-align: center; }
+    .customer-field { margin-top: 15px; }
+    .customer-field label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 800; }
+    .customer-field input {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+      background: white; color: var(--ink);
+    }
+    .ticket-modal { width: min(100%, 760px); }
+    .ticket-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .ticket-card {
+      border: 1px dashed #d7c9bd; border-radius: 14px; background: white;
+      padding: 17px; color: #29231f;
+    }
+    .ticket-card.kitchen { border-top: 5px solid var(--orange); }
+    .ticket-card.dispatch { border-top: 5px solid var(--green); }
+    .ticket-label { color: var(--muted); font-size: 10px; font-weight: 850; letter-spacing: 1px; text-transform: uppercase; }
+    .ticket-number { display: block; margin: 5px 0 12px; font-size: 36px; line-height: 1; letter-spacing: -1px; }
+    .ticket-client { padding: 10px 0; border-top: 1px solid #eee5da; border-bottom: 1px solid #eee5da; font-size: 13px; }
+    .ticket-client span { color: var(--muted); font-size: 10px; }
+    .ticket-client strong { display: block; margin-top: 3px; font-size: 16px; overflow-wrap: anywhere; }
+    .ticket-items { margin: 12px 0 0; padding: 0; list-style: none; }
+    .ticket-items li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dotted #e7ddd3; font-size: 12px; }
+    .ticket-items li strong { white-space: nowrap; }
+    .ticket-footer { margin-top: 13px; color: var(--muted); font-size: 10px; text-align: center; }
+    .ticket-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
+    .ticket-actions .button { padding: 10px 8px; font-size: 11px; }
     .close-summary { background: #faf7f3; border-radius: 14px; padding: 14px; }
     .close-summary .summary-line { padding: 7px 1px; }
     .close-summary .total-line { margin: 8px 0 2px; }
@@ -285,6 +310,23 @@
       .product-card { padding: 11px; }
       .cash-grid { grid-template-columns: repeat(2, 1fr); }
       .modal-head, .modal-body { padding-left: 17px; padding-right: 17px; }
+    }
+    @media (max-width: 620px) {
+      .ticket-grid { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body.print-kitchen *, body.print-dispatch * { visibility: hidden !important; }
+      body.print-kitchen #kitchenTicket,
+      body.print-kitchen #kitchenTicket *,
+      body.print-dispatch #dispatchTicket,
+      body.print-dispatch #dispatchTicket * { visibility: visible !important; }
+      body.print-kitchen #kitchenTicket,
+      body.print-dispatch #dispatchTicket {
+        position: fixed; inset: 0; width: 100%; border: 0; border-radius: 0;
+        padding: 24px; background: white;
+      }
+      body.print-kitchen #kitchenTicket .ticket-actions,
+      body.print-dispatch #dispatchTicket .ticket-actions { display: none !important; }
     }
   </style>
 </head>
@@ -413,6 +455,10 @@
           <label for="manualAmount">Ingresa un valor adicional</label>
           <input class="manual-input" id="manualAmount" type="number" min="0" step="50" inputmode="numeric" placeholder="$ 0" aria-label="Otro monto recibido en pesos">
         </div>
+        <div class="customer-field">
+          <label for="customerName">Nombre del cliente</label>
+          <input id="customerName" type="text" maxlength="60" autocomplete="name" placeholder="Ej.: María" required>
+        </div>
         <div class="payment-controls">
           <button type="button" class="button" id="undoBillButton">↶ Deshacer último billete</button>
           <button type="button" class="button" id="clearPaymentButton">Limpiar</button>
@@ -428,6 +474,21 @@
           <button type="button" class="button primary" id="confirmSaleButton" disabled>✓ Confirmar venta</button>
         </div>
         <p class="modal-note">La venta se registrará en memoria y el pedido quedará listo para el siguiente cliente.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="ticketOverlay" role="dialog" aria-modal="true" aria-labelledby="ticketTitle">
+    <div class="modal ticket-modal">
+      <div class="modal-head">
+        <div><h2 id="ticketTitle">Tickets del pedido</h2><p>Imprime uno para cocina y otro para la zona de despacho.</p></div>
+        <button type="button" class="close-button" data-close="ticketOverlay" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="ticket-grid" id="ticketGrid"></div>
+        <div class="modal-actions">
+          <button type="button" class="button primary" data-close="ticketOverlay">Listo, siguiente pedido</button>
+        </div>
       </div>
     </div>
   </div>
@@ -575,11 +636,12 @@
         return;
       }
       $("#salesTableContainer").innerHTML = `<div class="table-wrap"><table>
-        <thead><tr><th>Pedido / ticket</th><th>Hora</th><th>Productos</th><th>Total</th><th>Recibido</th><th>Vuelto</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>Pedido / ticket</th><th>Cliente</th><th>Hora</th><th>Productos</th><th>Total</th><th>Recibido</th><th>Vuelto</th><th>Estado</th><th></th></tr></thead>
         <tbody>${[...sales].reverse().map(sale => {
           const itemText = sale.items.map(item => `${item.quantity} × ${item.code} ${item.name}`).join(", ");
           return `<tr>
             <td><strong>#${String(sale.number).padStart(3, "0")}</strong></td>
+            <td><strong>${escapeHtml(sale.customerName)}</strong></td>
             <td>${sale.time}</td>
             <td class="sale-products">${itemText}</td>
             <td><strong>${money(sale.total)}</strong></td>
@@ -687,9 +749,16 @@
       const total = getOrderTotal();
       const received = getReceivedTotal();
       if (!order.size || received < total) return;
+      const customerName = $("#customerName").value.trim();
+      if (!customerName) {
+        $("#customerName").focus();
+        showToast("Ingresa el nombre del cliente.");
+        return;
+      }
       const now = new Date();
-      sales.push({
+      const sale = {
         number: nextSaleNumber++,
+        customerName,
         time: now.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }),
         total,
         received,
@@ -699,12 +768,51 @@
           const product = getProduct(id);
           return { id, code: product.code, name: product.name, quantity, unitPrice: product.price };
         })
-      });
+      };
+      sales.push(sale);
       order.clear();
       closeOverlay("paymentOverlay");
       renderOrder();
       renderSales();
-      showToast(`¡Venta registrada! Código de pedido #${String(sales.at(-1).number).padStart(3, "0")}.`);
+      renderTickets(sale);
+      openOverlay("ticketOverlay");
+      showToast(`Pedido #${String(sale.number).padStart(3, "0")} registrado.`);
+    }
+
+    function renderTickets(sale) {
+      const number = String(sale.number).padStart(3, "0");
+      const items = sale.items.map(item => `
+        <li><span>${item.quantity} × ${item.name}</span><strong>${item.code}</strong></li>
+      `).join("");
+      $("#ticketGrid").innerHTML = `
+        <article class="ticket-card kitchen" id="kitchenTicket">
+          <span class="ticket-label">Ticket de cocina</span>
+          <strong class="ticket-number">#${number}</strong>
+          <div class="ticket-client"><span>Cliente</span><strong>${escapeHtml(sale.customerName)}</strong></div>
+          <ul class="ticket-items">${items}</ul>
+          <div class="ticket-footer">${sale.time} · Preparar pedido</div>
+          <div class="ticket-actions"><button type="button" class="button primary" data-print-ticket="kitchen">🖨️ Imprimir cocina</button></div>
+        </article>
+        <article class="ticket-card dispatch" id="dispatchTicket">
+          <span class="ticket-label">Ticket de despacho</span>
+          <strong class="ticket-number">#${number}</strong>
+          <div class="ticket-client"><span>Cliente</span><strong>${escapeHtml(sale.customerName)}</strong></div>
+          <div class="ticket-footer">Presenta este número para reclamar el pedido.</div>
+          <div class="ticket-actions"><button type="button" class="button primary" data-print-ticket="dispatch">🖨️ Imprimir despacho</button></div>
+        </article>
+      `;
+    }
+
+    function escapeHtml(value) {
+      const element = document.createElement("div");
+      element.textContent = value;
+      return element.innerHTML;
+    }
+
+    function printTicket(type) {
+      document.body.classList.add(`print-${type}`);
+      window.print();
+      document.body.classList.remove(`print-${type}`);
     }
 
     function openCashClose() {
@@ -772,6 +880,8 @@
       if (tabButton) switchTab(tabButton.dataset.tab);
       const closeButton = event.target.closest("[data-close]");
       if (closeButton) closeOverlay(closeButton.dataset.close);
+      const printButton = event.target.closest("[data-print-ticket]");
+      if (printButton) printTicket(printButton.dataset.printTicket);
       if (event.target.classList.contains("overlay")) closeOverlay(event.target.id);
     });
 
@@ -832,6 +942,7 @@
       billHistory.length = 0;
       manualAmount = 0;
       $("#manualAmount").value = "";
+      $("#customerName").value = "";
       renderPaymentTotals();
     });
     $("#confirmSaleButton").addEventListener("click", confirmSale);
